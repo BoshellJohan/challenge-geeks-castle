@@ -4,6 +4,24 @@ API REST de gestión de usuarios construida con [NestJS](https://nestjs.com/) 11
 
 El caso de uso central es la creación de usuarios: si el cliente no envía una contraseña, la API la genera automáticamente de forma asíncrona a través de un evento interno (`user.created`), la hashea y actualiza el registro en Firestore, devolviendo la contraseña en texto plano una única vez en la respuesta del `POST`.
 
+## Contenido
+
+1. [Requisitos](#requisitos)
+2. [Instalación](#instalación)
+3. [Ejecución](#ejecución)
+4. [Endpoints](#endpoints)
+   - [Documentación en Postman](#documentación-en-postman)
+   - [`POST /users` — con contraseña propia](#post-users--con-contraseña-propia)
+   - [`POST /users` — sin contraseña (se genera automáticamente)](#post-users--sin-contraseña-se-genera-automáticamente)
+   - [`POST /users` — email duplicado](#post-users--email-duplicado)
+   - [`GET /users/:id`](#get-usersid)
+   - [`GET /users`](#get-users)
+5. [Flujo del evento de generación de contraseña](#flujo-del-evento-de-generación-de-contraseña)
+6. [Arquitectura](#arquitectura)
+7. [Decisiones de diseño](#decisiones-de-diseño)
+8. [Pruebas](#pruebas)
+9. [Despliegue en GCP (propuesta)](#despliegue-en-gcp-propuesta)
+
 ## Requisitos
 
 - [Node.js](https://nodejs.org/) 20 o superior

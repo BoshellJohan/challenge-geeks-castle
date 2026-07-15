@@ -1,98 +1,202 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Challenge Geeks Castle — API de Usuarios
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+API REST de gestión de usuarios construida con [NestJS](https://nestjs.com/) 11 y TypeScript, persistida en [Firestore](https://firebase.google.com/docs/firestore) y organizada siguiendo Clean Architecture (dominio, aplicación, infraestructura y presentación).
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+El caso de uso central es la creación de usuarios: si el cliente no envía una contraseña, la API la genera automáticamente de forma asíncrona a través de un evento interno (`user.created`), la hashea y actualiza el registro en Firestore, devolviendo la contraseña en texto plano una única vez en la respuesta del `POST`.
 
-## Description
+## Requisitos
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+- [Node.js](https://nodejs.org/) 20 o superior
+- npm
+- [firebase-tools](https://firebase.google.com/docs/cli), para ejecutar el emulador de Firestore:
+  ```bash
+  npm install -g firebase-tools
+  ```
+- Java 11 o superior (requerido internamente por el emulador de Firestore)
 
-## Project setup
+## Instalación
 
 ```bash
-$ npm install
+npm install
+cp .env.example .env
 ```
 
-## Compile and run the project
+Variables definidas en `.env.example`:
+
+| Variable | Descripción | Valor por defecto |
+| --- | --- | --- |
+| `PORT` | Puerto donde escucha la API | `3000` |
+| `FIRESTORE_EMULATOR_HOST` | Host:puerto del emulador de Firestore | `localhost:8080` |
+| `GOOGLE_CLOUD_PROJECT` | Id de proyecto usado por el SDK de Firebase | `demo-challenge-geeks-castle` |
+
+## Ejecución
+
+La API requiere el emulador de Firestore corriendo en paralelo (nunca se conecta a un proyecto de Firebase real).
+
+**Terminal 1 — emulador de Firestore:**
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+firebase emulators:start --only firestore --project demo-challenge-geeks-castle
 ```
 
-## Run tests
+La UI del emulador queda disponible en `http://localhost:4000`.
+
+**Terminal 2 — API en modo watch:**
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+npm run start:dev
 ```
 
-## Deployment
+La API queda disponible en `http://localhost:3000`.
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+## Endpoints
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+| Método | Ruta | Descripción | Respuesta |
+| --- | --- | --- | --- |
+| `POST` | `/users` | Crea un usuario | `201 Created` |
+| `GET` | `/users/:id` | Obtiene un usuario por id | `200 OK` / `404 Not Found` |
+| `GET` | `/users` | Lista todos los usuarios | `200 OK` |
+
+Validaciones del `POST /users` (`CreateUserDto`):
+
+- `username`: string, requerido.
+- `email`: string, debe ser un email válido.
+- `password`: opcional; si se envía, debe tener al menos 8 caracteres.
+
+### `POST /users` — con contraseña propia
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+curl -X POST http://localhost:3000/users \
+  -H "Content-Type: application/json" \
+  -d '{"username":"jdoe","email":"jdoe@example.com","password":"MiClaveSegura1!"}'
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+```json
+{
+  "id": "8f3c2b1a-...",
+  "username": "jdoe",
+  "email": "jdoe@example.com"
+}
+```
 
-## Resources
+### `POST /users` — sin contraseña (se genera automáticamente)
 
-Check out a few resources that may come in handy when working with NestJS:
+```bash
+curl -X POST http://localhost:3000/users \
+  -H "Content-Type: application/json" \
+  -d '{"username":"asmith","email":"asmith@example.com"}'
+```
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+```json
+{
+  "id": "1a2b3c4d-...",
+  "username": "asmith",
+  "email": "asmith@example.com",
+  "generatedPassword": "kT7#mQ2pL9xR!aZ4"
+}
+```
 
-## Support
+`generatedPassword` solo aparece en la respuesta cuando no se envió `password` en la petición, y únicamente en esa misma respuesta: no vuelve a exponerse en `GET /users/:id` ni en `GET /users`, y el hash de la contraseña nunca se devuelve al cliente.
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+### `GET /users/:id`
 
-## Stay in touch
+```bash
+curl http://localhost:3000/users/1a2b3c4d-...
+```
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+```json
+{
+  "id": "1a2b3c4d-...",
+  "username": "asmith",
+  "email": "asmith@example.com"
+}
+```
 
-## License
+Si el id no existe, responde `404 Not Found`.
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+### `GET /users`
+
+```bash
+curl http://localhost:3000/users
+```
+
+```json
+[
+  { "id": "1a2b3c4d-...", "username": "asmith", "email": "asmith@example.com" },
+  { "id": "8f3c2b1a-...", "username": "jdoe", "email": "jdoe@example.com" }
+]
+```
+
+## Flujo del evento de generación de contraseña
+
+Cuando se crea un usuario sin contraseña, la asignación ocurre de forma desacoplada mediante un evento interno:
+
+```
+POST /users
+  -> CreateUserUseCase
+       -> Firestore: insert (password: null)
+       -> emite "user.created" (userId, hasPassword=false)
+            -> UserCreatedListener (@OnEvent, promisify: true)
+                 -> AssignPasswordUseCase
+                      -> PasswordGenerator: genera 16 caracteres (crypto.randomInt)
+                      -> PasswordHasher: bcrypt.hash (10 salt rounds)
+                      -> Firestore: update (password: hash)
+                 <- devuelve la contraseña en texto plano
+       <- CreateUserUseCase recoge el resultado del listener (emitAsync)
+  <- responde 201 con generatedPassword incluida
+```
+
+`CreateUserUseCase` usa `eventBus.emitAsync` y espera el resultado del listener antes de responder, por lo que el `POST` no retorna hasta que la contraseña generada ya fue hasheada y persistida en Firestore. Si el cliente sí envió una contraseña, `AssignPasswordUseCase` no hace nada (`hasPassword=true`) y el evento no produce cambios adicionales.
+
+## Arquitectura
+
+```
+src/
+├── domain/            # Entidades y puertos (interfaces). No depende de nada más.
+│   ├── entities/       User
+│   ├── repositories/   UserRepository (token USER_REPOSITORY)
+│   └── services/        EventBus (EVENT_BUS), PasswordGenerator (PASSWORD_GENERATOR), PasswordHasher (PASSWORD_HASHER)
+├── application/        # Casos de uso y DTOs internos. Depende solo de domain (vía los puertos, nunca de infraestructura).
+│   ├── use-cases/       CreateUserUseCase, AssignPasswordUseCase, GetUserUseCase, ListUsersUseCase
+│   ├── dtos/            CreateUserCommand, UserResult
+│   └── events/          UserCreatedEvent
+├── infrastructure/     # Implementaciones concretas de los puertos de domain. Depende de domain y application.
+│   ├── repositories/    FirestoreUserRepository (implementa UserRepository)
+│   ├── services/         CryptoPasswordGenerator, BcryptPasswordHasher
+│   ├── events/           NestEventBus (implementa EventBus sobre @nestjs/event-emitter)
+│   ├── listeners/        UserCreatedListener (@OnEvent -> AssignPasswordUseCase)
+│   └── firebase/         FirebaseModule (inicializa firebase-admin y expone el token FIRESTORE)
+├── presentation/        # Capa HTTP. Depende de application (nunca de infraestructura).
+│   ├── controllers/      UsersController
+│   └── dtos/              CreateUserDto (validación con class-validator)
+└── users.module.ts     # Conecta los puertos de domain con sus implementaciones de infraestructure vía tokens Symbol
+```
+
+Regla de dependencia: las capas internas (`domain`, `application`) nunca importan de las capas externas (`infrastructure`, `presentation`). La comunicación entre capas se hace a través de interfaces definidas en `domain` (`UserRepository`, `EventBus`, `PasswordGenerator`, `PasswordHasher`), y `users.module.ts` es el único lugar que sabe qué implementación concreta corresponde a cada puerto, inyectándola mediante tokens `Symbol` (`USER_REPOSITORY`, `PASSWORD_GENERATOR`, `PASSWORD_HASHER`, `EVENT_BUS`).
+
+## Decisiones de diseño
+
+- **Event-emitter in-process (`@nestjs/event-emitter`)**: la generación de contraseña es un efecto secundario del alta de usuario, no el propósito principal del endpoint. Modelarlo como evento (`user.created`) desacopla `CreateUserUseCase` de `AssignPasswordUseCase` y respeta la regla de dependencia de Clean Architecture: `application` solo conoce el puerto `EventBus`, no a NestJS ni a `@nestjs/event-emitter` directamente (eso vive en `NestEventBus`, en `infrastructure`). Se usa `emitAsync` con listener `promisify: true` para que la respuesta HTTP incluya la contraseña generada solo cuando la asignación ya terminó.
+- **Contraseña siempre hasheada con bcrypt, generada siempre con crypto**: independientemente de si la contraseña la entrega el cliente o la genera el sistema, nunca se persiste en texto plano (`BcryptPasswordHasher`, 10 salt rounds). Para la generación automática se usa `crypto.randomInt` (criptográficamente seguro, a diferencia de `Math.random`) y se garantiza al menos una mayúscula, una minúscula, un dígito y un símbolo en los 16 caracteres resultantes.
+- **Solo emulador de Firestore**: el proyecto está configurado exclusivamente contra el emulador local (`firebase.json`, `.firebaserc`, `FIRESTORE_EMULATOR_HOST`) para que el challenge se pueda ejecutar y evaluar sin credenciales ni un proyecto real de Firebase/GCP, evitando costos y dependencias externas.
+
+## Pruebas
+
+```bash
+npm test        # pruebas unitarias
+npm run test:cov  # pruebas unitarias con reporte de cobertura
+```
+
+Suite actual: 9 archivos de spec, 21 pruebas unitarias.
+
+| Spec | Cubre |
+| --- | --- |
+| `create-user.use-case.spec.ts` | Creación con y sin contraseña, hasheo previo, emisión del evento y armado de `generatedPassword` |
+| `get-user.use-case.spec.ts` | Búsqueda por id y `NotFoundException` cuando no existe |
+| `list-users.use-case.spec.ts` | Listado completo de usuarios |
+| `assign-password.use-case.spec.ts` | Generación y hasheo de contraseña, y no-op cuando el usuario ya tenía contraseña |
+| `crypto-password-generator.spec.ts` | Longitud, variedad de caracteres y aleatoriedad de la contraseña generada |
+| `bcrypt-password-hasher.spec.ts` | Hasheo y comparación de contraseñas |
+| `firestore-user.repository.spec.ts` | Mapeo de documentos de Firestore a la entidad `User`, con Firestore stubbeado |
+| `user-created.listener.spec.ts` | Delegación del evento `user.created` hacia `AssignPasswordUseCase` |
+| `users.controller.spec.ts` | Enrutamiento de los tres endpoints hacia sus casos de uso |

@@ -1,4 +1,5 @@
 import { User } from '../../domain/entities/user.entity';
+import { EmailAlreadyInUseError } from '../../domain/errors/email-already-in-use.error';
 import { UserCreatedEvent } from '../events/user-created.event';
 import { CreateUserUseCase } from './create-user.use-case';
 
@@ -7,6 +8,7 @@ describe('CreateUserUseCase', () => {
     create: jest.fn(),
     updatePassword: jest.fn(),
     findById: jest.fn(),
+    findByEmail: jest.fn(),
     findAll: jest.fn(),
   };
   const hasher = { hash: jest.fn(), compare: jest.fn() };
@@ -15,6 +17,7 @@ describe('CreateUserUseCase', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    repository.findByEmail.mockResolvedValue(null);
     useCase = new CreateUserUseCase(repository, hasher, eventBus);
   });
 
@@ -75,5 +78,19 @@ describe('CreateUserUseCase', () => {
       email: 'ana@test.com',
       generatedPassword: 'Generated-Pass-1!',
     });
+  });
+
+  it('throws EmailAlreadyInUseError when the email is already registered', async () => {
+    repository.findByEmail.mockResolvedValue(
+      new User('user-1', 'johan', 'johan@test.com', 'hash'),
+    );
+
+    await expect(
+      useCase.execute({ username: 'otro', email: 'johan@test.com' }),
+    ).rejects.toThrow(EmailAlreadyInUseError);
+
+    expect(repository.findByEmail).toHaveBeenCalledWith('johan@test.com');
+    expect(repository.create).not.toHaveBeenCalled();
+    expect(eventBus.emitAsync).not.toHaveBeenCalled();
   });
 });

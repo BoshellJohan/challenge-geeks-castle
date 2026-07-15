@@ -53,14 +53,14 @@ La API queda disponible en `http://localhost:3000`.
 
 | Método | Ruta | Descripción | Respuesta |
 | --- | --- | --- | --- |
-| `POST` | `/users` | Crea un usuario | `201 Created` |
+| `POST` | `/users` | Crea un usuario | `201 Created` / `409 Conflict` |
 | `GET` | `/users/:id` | Obtiene un usuario por id | `200 OK` / `404 Not Found` |
 | `GET` | `/users` | Lista todos los usuarios | `200 OK` |
 
 Validaciones del `POST /users` (`CreateUserDto`):
 
 - `username`: string, requerido.
-- `email`: string, debe ser un email válido.
+- `email`: string, debe ser un email válido y no estar registrado por otro usuario (si ya existe, responde `409 Conflict`).
 - `password`: opcional; si se envía, debe tener al menos 8 caracteres.
 
 ### `POST /users` — con contraseña propia
@@ -97,6 +97,22 @@ curl -X POST http://localhost:3000/users \
 ```
 
 `generatedPassword` solo aparece en la respuesta cuando no se envió `password` en la petición, y únicamente en esa misma respuesta: no vuelve a exponerse en `GET /users/:id` ni en `GET /users`, y el hash de la contraseña nunca se devuelve al cliente.
+
+### `POST /users` — email duplicado
+
+```bash
+curl -X POST http://localhost:3000/users \
+  -H "Content-Type: application/json" \
+  -d '{"username":"otro","email":"asmith@example.com"}'
+```
+
+```json
+{
+  "statusCode": 409,
+  "message": "Email \"asmith@example.com\" is already in use",
+  "error": "Conflict"
+}
+```
 
 ### `GET /users/:id`
 
@@ -154,7 +170,7 @@ POST /users
 src/
 ├── domain/            # Entidades, errores y puertos (interfaces). No depende de nada más.
 │   ├── entities/       User
-│   ├── errors/          UserNotFoundError
+│   ├── errors/          UserNotFoundError, EmailAlreadyInUseError
 │   ├── repositories/   UserRepository (token USER_REPOSITORY)
 │   └── services/        EventBus (EVENT_BUS), PasswordGenerator (PASSWORD_GENERATOR), PasswordHasher (PASSWORD_HASHER)
 ├── application/        # Casos de uso y DTOs internos. Depende solo de domain (vía los puertos, nunca de infraestructura).
@@ -170,7 +186,7 @@ src/
 ├── presentation/        # Capa HTTP. Depende de application (nunca de infraestructura).
 │   ├── controllers/      UsersController
 │   ├── dtos/              CreateUserDto (validación con class-validator)
-│   └── filters/           DomainExceptionFilter (traduce UserNotFoundError -> 404)
+│   └── filters/           DomainExceptionFilter (traduce UserNotFoundError -> 404, EmailAlreadyInUseError -> 409)
 └── users.module.ts     # Conecta los puertos de domain con sus implementaciones de infraestructure vía tokens Symbol
 ```
 
@@ -181,6 +197,7 @@ Regla de dependencia: las capas internas (`domain`, `application`) nunca importa
 - **Event-emitter in-process (`@nestjs/event-emitter`)**: la generación de contraseña es un efecto secundario del alta de usuario, no el propósito principal del endpoint. Modelarlo como evento (`user.created`) desacopla `CreateUserUseCase` de `AssignPasswordUseCase` y respeta la regla de dependencia de Clean Architecture: `application` solo conoce el puerto `EventBus`, no a NestJS ni a `@nestjs/event-emitter` directamente (eso vive en `NestEventBus`, en `infrastructure`). Se usa `emitAsync` con listener `promisify: true` para que la respuesta HTTP incluya la contraseña generada solo cuando la asignación ya terminó.
 - **Contraseña siempre hasheada con bcrypt, generada siempre con crypto**: independientemente de si la contraseña la entrega el cliente o la genera el sistema, nunca se persiste en texto plano (`BcryptPasswordHasher`, 10 salt rounds). Para la generación automática se usa `crypto.randomInt` (criptográficamente seguro, a diferencia de `Math.random`) y se garantiza al menos una mayúscula, una minúscula, un dígito y un símbolo en los 16 caracteres resultantes.
 - **Solo emulador de Firestore**: el proyecto está configurado exclusivamente contra el emulador local (`firebase.json`, `.firebaserc`, `FIRESTORE_EMULATOR_HOST`) para que el challenge se pueda ejecutar y evaluar sin credenciales ni un proyecto real de Firebase/GCP, evitando costos y dependencias externas.
+- **Errores de dominio traducidos en presentation**: las reglas de negocio lanzan excepciones propias del dominio (`UserNotFoundError`, `EmailAlreadyInUseError` cuando el email ya está registrado), sin acoplar `application` a HTTP. `DomainExceptionFilter` (capa de presentación) es el único punto que las traduce a respuestas HTTP (`404`, `409`). La unicidad del email se verifica en `CreateUserUseCase` a través del puerto `UserRepository.findByEmail`, de modo que la regla vive en el caso de uso y no en la infraestructura ni en el controller.
 
 ## Pruebas
 
@@ -189,17 +206,17 @@ npm test        # pruebas unitarias
 npm run test:cov  # pruebas unitarias con reporte de cobertura
 ```
 
-Suite actual: 10 archivos de spec, 22 pruebas unitarias.
+Suite actual: 10 archivos de spec, 26 pruebas unitarias.
 
 | Spec | Cubre |
 | --- | --- |
-| `create-user.use-case.spec.ts` | Creación con y sin contraseña, hasheo previo, emisión del evento y armado de `generatedPassword` |
+| `create-user.use-case.spec.ts` | Creación con y sin contraseña, hasheo previo, emisión del evento, armado de `generatedPassword` y rechazo de email duplicado (`EmailAlreadyInUseError`) |
 | `get-user.use-case.spec.ts` | Búsqueda por id y `UserNotFoundError` cuando no existe |
 | `list-users.use-case.spec.ts` | Listado completo de usuarios |
 | `assign-password.use-case.spec.ts` | Generación y hasheo de contraseña, y no-op cuando el usuario ya tenía contraseña |
 | `crypto-password-generator.spec.ts` | Longitud, variedad de caracteres y aleatoriedad de la contraseña generada |
 | `bcrypt-password-hasher.spec.ts` | Hasheo y comparación de contraseñas |
-| `firestore-user.repository.spec.ts` | Mapeo de documentos de Firestore a la entidad `User`, con Firestore stubbeado |
+| `firestore-user.repository.spec.ts` | Mapeo de documentos de Firestore a la entidad `User` y búsqueda por email, con Firestore stubbeado |
 | `user-created.listener.spec.ts` | Delegación del evento `user.created` hacia `AssignPasswordUseCase` |
 | `users.controller.spec.ts` | Enrutamiento de los tres endpoints hacia sus casos de uso |
-| `domain-exception.filter.spec.ts` | Traducción de `UserNotFoundError` a respuesta HTTP 404 |
+| `domain-exception.filter.spec.ts` | Traducción de `UserNotFoundError` a 404 y `EmailAlreadyInUseError` a 409 |

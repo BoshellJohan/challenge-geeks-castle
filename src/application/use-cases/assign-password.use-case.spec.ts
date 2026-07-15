@@ -6,6 +6,7 @@ describe('AssignPasswordUseCase', () => {
     create: jest.fn(),
     updatePassword: jest.fn(),
     findById: jest.fn(),
+    findByEmail: jest.fn(),
     findAll: jest.fn(),
   };
   const generator = { generate: jest.fn() };

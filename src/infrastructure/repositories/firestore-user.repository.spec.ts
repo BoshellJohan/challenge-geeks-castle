@@ -7,12 +7,16 @@ function createFirestoreStub() {
     update: jest.fn().mockResolvedValue(undefined),
     get: jest.fn(),
   };
+  const query = { get: jest.fn() };
   const collection = {
     doc: jest.fn().mockReturnValue(docRef),
     get: jest.fn(),
+    where: jest
+      .fn()
+      .mockReturnValue({ limit: jest.fn().mockReturnValue(query) }),
   };
   const firestore = { collection: jest.fn().mockReturnValue(collection) };
-  return { firestore, collection, docRef };
+  return { firestore, collection, docRef, query };
 }
 
 describe('FirestoreUserRepository', () => {
@@ -101,5 +105,40 @@ describe('FirestoreUserRepository', () => {
 
     expect(users).toHaveLength(1);
     expect(users[0]).toMatchObject({ id: 'user-1', username: 'johan' });
+  });
+
+  it('finds a user by email using a filtered query', async () => {
+    const { firestore, collection, query } = createFirestoreStub();
+    query.get.mockResolvedValue({
+      empty: false,
+      docs: [
+        {
+          id: 'user-1',
+          data: () => ({
+            username: 'johan',
+            email: 'johan@test.com',
+            password: 'hash',
+          }),
+        },
+      ],
+    });
+    const repository = new FirestoreUserRepository(firestore as never);
+
+    const user = await repository.findByEmail('johan@test.com');
+
+    expect(collection.where).toHaveBeenCalledWith(
+      'email',
+      '==',
+      'johan@test.com',
+    );
+    expect(user).toMatchObject({ id: 'user-1', email: 'johan@test.com' });
+  });
+
+  it('returns null when no user has the given email', async () => {
+    const { firestore, query } = createFirestoreStub();
+    query.get.mockResolvedValue({ empty: true, docs: [] });
+    const repository = new FirestoreUserRepository(firestore as never);
+
+    await expect(repository.findByEmail('nadie@test.com')).resolves.toBeNull();
   });
 });

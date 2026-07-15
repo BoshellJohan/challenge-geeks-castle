@@ -47,6 +47,19 @@ export class FirestoreUserRepository implements UserRepository {
     return new User(snapshot.id, data.username, data.email, data.password);
   }
 
+  async findByEmail(email: string): Promise<User | null> {
+    const snapshot = await this.collection()
+      .where('email', '==', email)
+      .limit(1)
+      .get();
+    if (snapshot.empty) {
+      return null;
+    }
+    const doc = snapshot.docs[0];
+    const data = doc.data() as UserDocument;
+    return new User(doc.id, data.username, data.email, data.password);
+  }
+
   async findAll(): Promise<User[]> {
     const snapshot = await this.collection().get();
     return snapshot.docs.map((doc) => {

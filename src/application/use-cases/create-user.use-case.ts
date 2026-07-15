@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { EmailAlreadyInUseError } from '../../domain/errors/email-already-in-use.error';
 import {
   USER_REPOSITORY,
   type UserRepository,
@@ -21,6 +22,11 @@ export class CreateUserUseCase {
   ) {}
 
   async execute(command: CreateUserCommand): Promise<UserResult> {
+    const existingUser = await this.userRepository.findByEmail(command.email);
+    if (existingUser) {
+      throw new EmailAlreadyInUseError(command.email);
+    }
+
     const hasPassword = Boolean(command.password);
     const password = command.password
       ? await this.passwordHasher.hash(command.password)

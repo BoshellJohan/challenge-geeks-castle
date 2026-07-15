@@ -12,6 +12,7 @@ describe('UserCreatedListener', () => {
 
     const result = await listener.handle(event);
 
+    // eslint-disable-next-line @typescript-eslint/unbound-method
     expect(useCase.execute).toHaveBeenCalledWith(event);
     expect(result).toBe('Generated-Pass-1!');
   });

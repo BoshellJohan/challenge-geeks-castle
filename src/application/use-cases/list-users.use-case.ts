@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   USER_REPOSITORY,
-  UserRepository,
+  type UserRepository,
 } from '../../domain/repositories/user.repository';
 import { UserResult } from '../dtos/user-result';
 

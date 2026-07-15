@@ -25,7 +25,10 @@ describe('AssignPasswordUseCase', () => {
 
     expect(generator.generate).toHaveBeenCalledTimes(1);
     expect(hasher.hash).toHaveBeenCalledWith('Plain-Pass-123!');
-    expect(repository.updatePassword).toHaveBeenCalledWith('user-1', 'hashed-value');
+    expect(repository.updatePassword).toHaveBeenCalledWith(
+      'user-1',
+      'hashed-value',
+    );
     expect(result).toBe('Plain-Pass-123!');
   });
 

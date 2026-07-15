@@ -1,15 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   USER_REPOSITORY,
-  UserRepository,
+  type UserRepository,
 } from '../../domain/repositories/user.repository';
 import {
   PASSWORD_GENERATOR,
-  PasswordGenerator,
+  type PasswordGenerator,
 } from '../../domain/services/password-generator';
 import {
   PASSWORD_HASHER,
-  PasswordHasher,
+  type PasswordHasher,
 } from '../../domain/services/password-hasher';
 import { UserCreatedEvent } from '../events/user-created.event';
 

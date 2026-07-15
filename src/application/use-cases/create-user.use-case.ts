@@ -1,12 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   USER_REPOSITORY,
-  UserRepository,
+  type UserRepository,
 } from '../../domain/repositories/user.repository';
-import { EVENT_BUS, EventBus } from '../../domain/services/event-bus';
+import { EVENT_BUS, type EventBus } from '../../domain/services/event-bus';
 import {
   PASSWORD_HASHER,
-  PasswordHasher,
+  type PasswordHasher,
 } from '../../domain/services/password-hasher';
 import { CreateUserCommand } from '../dtos/create-user.command';
 import { UserResult } from '../dtos/user-result';

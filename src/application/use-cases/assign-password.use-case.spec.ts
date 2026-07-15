@@ -1,3 +1,4 @@
+import { User } from '../../domain/entities/user.entity';
 import { UserCreatedEvent } from '../events/user-created.event';
 import { AssignPasswordUseCase } from './assign-password.use-case';
 
@@ -19,6 +20,9 @@ describe('AssignPasswordUseCase', () => {
   });
 
   it('generates, hashes and stores a password when the user has none', async () => {
+    repository.findById.mockResolvedValue(
+      new User('user-1', 'ana', 'ana@test.com', null),
+    );
     generator.generate.mockReturnValue('Plain-Pass-123!');
     hasher.hash.mockResolvedValue('hashed-value');
 
@@ -33,8 +37,31 @@ describe('AssignPasswordUseCase', () => {
     expect(result).toBe('Plain-Pass-123!');
   });
 
-  it('does nothing when the user already has a password', async () => {
+  it('does nothing when the event says the user already has a password', async () => {
     const result = await useCase.execute(new UserCreatedEvent('user-1', true));
+
+    expect(repository.findById).not.toHaveBeenCalled();
+    expect(generator.generate).not.toHaveBeenCalled();
+    expect(repository.updatePassword).not.toHaveBeenCalled();
+    expect(result).toBeNull();
+  });
+
+  it('is idempotent: does not regenerate when the stored user already has a password', async () => {
+    repository.findById.mockResolvedValue(
+      new User('user-1', 'ana', 'ana@test.com', 'existing-hash'),
+    );
+
+    const result = await useCase.execute(new UserCreatedEvent('user-1', false));
+
+    expect(generator.generate).not.toHaveBeenCalled();
+    expect(repository.updatePassword).not.toHaveBeenCalled();
+    expect(result).toBeNull();
+  });
+
+  it('does nothing when the user no longer exists', async () => {
+    repository.findById.mockResolvedValue(null);
+
+    const result = await useCase.execute(new UserCreatedEvent('user-1', false));
 
     expect(generator.generate).not.toHaveBeenCalled();
     expect(repository.updatePassword).not.toHaveBeenCalled();

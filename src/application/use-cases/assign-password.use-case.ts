@@ -26,6 +26,12 @@ export class AssignPasswordUseCase {
     if (event.hasPassword) {
       return null;
     }
+    // Guard de idempotencia: si el evento se entregara más de una vez, solo
+    // la primera ejecución (usuario aún sin contraseña) genera y actualiza.
+    const user = await this.userRepository.findById(event.userId);
+    if (!user || user.password) {
+      return null;
+    }
     const plainPassword = this.passwordGenerator.generate();
     const hashedPassword = await this.passwordHasher.hash(plainPassword);
     await this.userRepository.updatePassword(event.userId, hashedPassword);

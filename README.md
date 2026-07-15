@@ -172,6 +172,12 @@ POST /users
 
 `CreateUserUseCase` usa `eventBus.emitAsync` y espera el resultado del listener antes de responder, por lo que el `POST` no retorna hasta que la contraseña generada ya fue hasheada y persistida en Firestore. Si el cliente sí envió una contraseña, `AssignPasswordUseCase` no hace nada (`hasPassword=true`) y el evento no produce cambios adicionales.
 
+El diseño evita duplicados, ejecuciones repetidas y ciclos:
+
+- **Sin ciclos**: el evento se emite explícitamente en `CreateUserUseCase` (al crear), nunca como reacción a escrituras en la base de datos. La actualización del password (`updatePassword`) es una escritura normal que no emite ningún evento, por lo que no puede re-disparar el flujo.
+- **Sin ejecuciones repetidas (idempotencia)**: además del flag `hasPassword` del evento, `AssignPasswordUseCase` verifica el estado real del usuario en Firestore antes de actuar — si el usuario ya tiene contraseña (o ya no existe), no genera ni actualiza nada. Una entrega duplicada del evento es un no-op.
+- **Un solo listener por evento**: `user.created` tiene un único manejador registrado (`UserCreatedListener`), y `CreateUserUseCase` toma el resultado del listener sin asumir cuántos hay.
+
 ## Arquitectura
 
 ```
@@ -215,17 +221,45 @@ npm test        # pruebas unitarias
 npm run test:cov  # pruebas unitarias con reporte de cobertura
 ```
 
-Suite actual: 10 archivos de spec, 26 pruebas unitarias.
+Suite actual: 10 archivos de spec, 28 pruebas unitarias.
 
 | Spec | Cubre |
 | --- | --- |
 | `create-user.use-case.spec.ts` | Creación con y sin contraseña, hasheo previo, emisión del evento, armado de `generatedPassword` y rechazo de email duplicado (`EmailAlreadyInUseError`) |
 | `get-user.use-case.spec.ts` | Búsqueda por id y `UserNotFoundError` cuando no existe |
 | `list-users.use-case.spec.ts` | Listado completo de usuarios |
-| `assign-password.use-case.spec.ts` | Generación y hasheo de contraseña, y no-op cuando el usuario ya tenía contraseña |
+| `assign-password.use-case.spec.ts` | Generación y hasheo de contraseña, no-op cuando el usuario ya tenía contraseña e idempotencia ante entregas repetidas del evento |
 | `crypto-password-generator.spec.ts` | Longitud, variedad de caracteres y aleatoriedad de la contraseña generada |
 | `bcrypt-password-hasher.spec.ts` | Hasheo y comparación de contraseñas |
 | `firestore-user.repository.spec.ts` | Mapeo de documentos de Firestore a la entidad `User` y búsqueda por email, con Firestore stubbeado |
 | `user-created.listener.spec.ts` | Delegación del evento `user.created` hacia `AssignPasswordUseCase` |
 | `users.controller.spec.ts` | Enrutamiento de los tres endpoints hacia sus casos de uso |
 | `domain-exception.filter.spec.ts` | Traducción de `UserNotFoundError` a 404 y `EmailAlreadyInUseError` a 409 |
+
+## Despliegue en GCP (propuesta)
+
+No se realizó el despliegue (fuera del alcance del challenge), pero así llevaría esta solución a un entorno productivo en GCP:
+
+### API en Cloud Run
+
+- Contenerizar la app con un `Dockerfile` multi-stage (build con `nest build`, imagen final ligera solo con `dist/` y dependencias de producción) y desplegarla en **Cloud Run**: escala a cero cuando no hay tráfico, escala horizontal automática bajo carga y HTTPS administrado.
+- Conexión a **Firestore nativo** (sin emulador): la service account asociada al servicio de Cloud Run obtiene credenciales automáticamente vía Application Default Credentials — sin llaves en el código ni en variables de entorno. Configuración sensible adicional en **Secret Manager**.
+- CI/CD con **Cloud Build** (o GitHub Actions) construyendo la imagen, corriendo la suite de pruebas y desplegando a Cloud Run en cada merge a `master`.
+
+### Evento con Pub/Sub
+
+En producción reemplazaría el event emitter in-process por **Pub/Sub**, y la arquitectura ya lo permite sin tocar la lógica de negocio: `application` depende del puerto `EventBus`, así que basta con escribir un adapter `PubSubEventBus` en `infrastructure` y cambiar el binding del token `EVENT_BUS` en `users.module.ts`.
+
+- `CreateUserUseCase` publicaría `user.created` en un topic; un suscriptor (otro servicio de Cloud Run con push subscription, o una **Cloud Function 2ª gen**) consumiría el mensaje y ejecutaría `AssignPasswordUseCase`.
+- Ventajas sobre el evento in-process: reintentos automáticos con backoff, dead-letter queue para mensajes fallidos, y desacoplamiento real entre servicios (el alta de usuarios no se cae si el consumidor está caído).
+- El guard de idempotencia de `AssignPasswordUseCase` se vuelve esencial aquí: Pub/Sub garantiza entrega *at-least-once*, por lo que el consumidor debe tolerar mensajes duplicados — que es exactamente lo que ya hace (verifica el estado del usuario antes de actuar).
+- Cambio de contrato: al ser asíncrono, el `POST` ya no podría devolver `generatedPassword` en la respuesta; la contraseña generada se entregaría por otro canal (por ejemplo, email de bienvenida con enlace de restablecimiento, que además es más seguro que exponerla en la respuesta HTTP).
+
+### Alternativa: trigger de Firestore con Cloud Functions
+
+El evento también podría implementarse como una **Cloud Function** disparada por Firestore (`onDocumentCreated` en `users/{id}` vía Eventarc), lo más literal a "evento al insertar en la base de datos". Usaría `onDocumentCreated` (no `onDocumentWritten`) precisamente para que el `update` del password no re-dispare la función y se genere un ciclo — la misma precaución que este proyecto resuelve emitiendo el evento solo en la creación.
+
+### Operación
+
+- **Observabilidad**: logs estructurados en Cloud Logging, métricas y alertas en Cloud Monitoring, y trazas con Cloud Trace para seguir el flujo `POST → Pub/Sub → consumidor → update`.
+- **Unicidad del email en producción**: con tráfico concurrente real, reemplazaría la verificación `findByEmail` por una transacción de Firestore o un documento índice `emails/{email}` (ver limitación conocida en Decisiones de diseño).

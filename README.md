@@ -73,7 +73,7 @@ curl -X POST http://localhost:3000/users \
 
 ```json
 {
-  "id": "8f3c2b1a-...",
+  "id": "Kx3mP9qLzR2tYw8vBn4c",
   "username": "jdoe",
   "email": "jdoe@example.com"
 }
@@ -89,7 +89,7 @@ curl -X POST http://localhost:3000/users \
 
 ```json
 {
-  "id": "1a2b3c4d-...",
+  "id": "Tz8Nq1WdEo5jHc3fRk9L",
   "username": "asmith",
   "email": "asmith@example.com",
   "generatedPassword": "kT7#mQ2pL9xR!aZ4"
@@ -101,12 +101,12 @@ curl -X POST http://localhost:3000/users \
 ### `GET /users/:id`
 
 ```bash
-curl http://localhost:3000/users/1a2b3c4d-...
+curl http://localhost:3000/users/Tz8Nq1WdEo5jHc3fRk9L
 ```
 
 ```json
 {
-  "id": "1a2b3c4d-...",
+  "id": "Tz8Nq1WdEo5jHc3fRk9L",
   "username": "asmith",
   "email": "asmith@example.com"
 }
@@ -122,8 +122,8 @@ curl http://localhost:3000/users
 
 ```json
 [
-  { "id": "1a2b3c4d-...", "username": "asmith", "email": "asmith@example.com" },
-  { "id": "8f3c2b1a-...", "username": "jdoe", "email": "jdoe@example.com" }
+  { "id": "Tz8Nq1WdEo5jHc3fRk9L", "username": "asmith", "email": "asmith@example.com" },
+  { "id": "Kx3mP9qLzR2tYw8vBn4c", "username": "jdoe", "email": "jdoe@example.com" }
 ]
 ```
 

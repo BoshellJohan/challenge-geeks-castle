@@ -57,6 +57,14 @@ La API queda disponible en `http://localhost:3000`.
 | `GET` | `/users/:id` | Obtiene un usuario por id | `200 OK` / `404 Not Found` |
 | `GET` | `/users` | Lista todos los usuarios | `200 OK` |
 
+### Documentación en Postman
+
+Como alternativa a los ejemplos con `curl` de las secciones siguientes, la colección completa está documentada en Postman:
+
+**[Documentación de Postman — Users API](https://documenter.getpostman.com/view/28554525/2sBY4Mugb9#a6cf3e08-d431-4f2f-abab-c535a0d1c84c)**
+
+> **Importante:** las peticiones de la colección apuntan a `http://localhost:3000`, por lo que antes de ejecutarlas es necesario levantar el emulador de Firestore y la API en local (ver [Ejecución](#ejecución)): primero `firebase emulators:start --only firestore --project demo-challenge-geeks-castle` y luego `npm run start:dev`.
+
 Validaciones del `POST /users` (`CreateUserDto`):
 
 - `username`: string, requerido.

@@ -1,5 +1,5 @@
-import { NotFoundException } from '@nestjs/common';
 import { User } from '../../domain/entities/user.entity';
+import { UserNotFoundError } from '../../domain/errors/user-not-found.error';
 import { GetUserUseCase } from './get-user.use-case';
 
 describe('GetUserUseCase', () => {
@@ -30,9 +30,9 @@ describe('GetUserUseCase', () => {
     });
   });
 
-  it('throws NotFoundException when the user does not exist', async () => {
+  it('throws UserNotFoundError when the user does not exist', async () => {
     repository.findById.mockResolvedValue(null);
 
-    await expect(useCase.execute('missing')).rejects.toThrow(NotFoundException);
+    await expect(useCase.execute('missing')).rejects.toThrow(UserNotFoundError);
   });
 });

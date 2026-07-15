@@ -152,8 +152,9 @@ POST /users
 
 ```
 src/
-├── domain/            # Entidades y puertos (interfaces). No depende de nada más.
+├── domain/            # Entidades, errores y puertos (interfaces). No depende de nada más.
 │   ├── entities/       User
+│   ├── errors/          UserNotFoundError
 │   ├── repositories/   UserRepository (token USER_REPOSITORY)
 │   └── services/        EventBus (EVENT_BUS), PasswordGenerator (PASSWORD_GENERATOR), PasswordHasher (PASSWORD_HASHER)
 ├── application/        # Casos de uso y DTOs internos. Depende solo de domain (vía los puertos, nunca de infraestructura).
@@ -168,7 +169,8 @@ src/
 │   └── firebase/         FirebaseModule (inicializa firebase-admin y expone el token FIRESTORE)
 ├── presentation/        # Capa HTTP. Depende de application (nunca de infraestructura).
 │   ├── controllers/      UsersController
-│   └── dtos/              CreateUserDto (validación con class-validator)
+│   ├── dtos/              CreateUserDto (validación con class-validator)
+│   └── filters/           DomainExceptionFilter (traduce UserNotFoundError -> 404)
 └── users.module.ts     # Conecta los puertos de domain con sus implementaciones de infraestructure vía tokens Symbol
 ```
 
@@ -187,12 +189,12 @@ npm test        # pruebas unitarias
 npm run test:cov  # pruebas unitarias con reporte de cobertura
 ```
 
-Suite actual: 9 archivos de spec, 21 pruebas unitarias.
+Suite actual: 10 archivos de spec, 22 pruebas unitarias.
 
 | Spec | Cubre |
 | --- | --- |
 | `create-user.use-case.spec.ts` | Creación con y sin contraseña, hasheo previo, emisión del evento y armado de `generatedPassword` |
-| `get-user.use-case.spec.ts` | Búsqueda por id y `NotFoundException` cuando no existe |
+| `get-user.use-case.spec.ts` | Búsqueda por id y `UserNotFoundError` cuando no existe |
 | `list-users.use-case.spec.ts` | Listado completo de usuarios |
 | `assign-password.use-case.spec.ts` | Generación y hasheo de contraseña, y no-op cuando el usuario ya tenía contraseña |
 | `crypto-password-generator.spec.ts` | Longitud, variedad de caracteres y aleatoriedad de la contraseña generada |
@@ -200,3 +202,4 @@ Suite actual: 9 archivos de spec, 21 pruebas unitarias.
 | `firestore-user.repository.spec.ts` | Mapeo de documentos de Firestore a la entidad `User`, con Firestore stubbeado |
 | `user-created.listener.spec.ts` | Delegación del evento `user.created` hacia `AssignPasswordUseCase` |
 | `users.controller.spec.ts` | Enrutamiento de los tres endpoints hacia sus casos de uso |
+| `domain-exception.filter.spec.ts` | Traducción de `UserNotFoundError` a respuesta HTTP 404 |

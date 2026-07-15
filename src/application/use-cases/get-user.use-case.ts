@@ -1,4 +1,5 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { UserNotFoundError } from '../../domain/errors/user-not-found.error';
 import {
   USER_REPOSITORY,
   type UserRepository,
@@ -14,7 +15,7 @@ export class GetUserUseCase {
   async execute(id: string): Promise<UserResult> {
     const user = await this.userRepository.findById(id);
     if (!user) {
-      throw new NotFoundException(`User with id "${id}" not found`);
+      throw new UserNotFoundError(id);
     }
     return { id: user.id, username: user.username, email: user.email };
   }

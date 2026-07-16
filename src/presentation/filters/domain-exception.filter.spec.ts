@@ -1,5 +1,6 @@
 import { ArgumentsHost } from '@nestjs/common';
 import { EmailAlreadyInUseError } from '../../domain/errors/email-already-in-use.error';
+import { InvalidCredentialsError } from '../../domain/errors/invalid-credentials.error';
 import { UserNotFoundError } from '../../domain/errors/user-not-found.error';
 import { DomainExceptionFilter } from './domain-exception.filter';
 
@@ -23,6 +24,19 @@ describe('DomainExceptionFilter', () => {
       statusCode: 404,
       message: 'User with id "missing" not found',
       error: 'Not Found',
+    });
+  });
+
+  it('maps InvalidCredentialsError to a 401 HTTP response', () => {
+    const { host, status, json } = createHost();
+
+    new DomainExceptionFilter().catch(new InvalidCredentialsError(), host);
+
+    expect(status).toHaveBeenCalledWith(401);
+    expect(json).toHaveBeenCalledWith({
+      statusCode: 401,
+      message: 'Invalid credentials',
+      error: 'Unauthorized',
     });
   });
 

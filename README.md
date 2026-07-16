@@ -16,6 +16,7 @@ El caso de uso central es la creación de usuarios: si el cliente no envía una 
    - [`POST /users` — email duplicado](#post-users--email-duplicado)
    - [`GET /users/:id`](#get-usersid)
    - [`GET /users`](#get-users)
+   - [`POST /auth/login`](#post-authlogin)
 5. [Flujo del evento de generación de contraseña](#flujo-del-evento-de-generación-de-contraseña)
    - [Diagramas de secuencia](#diagramas-de-secuencia)
 6. [Arquitectura](#arquitectura)
@@ -75,6 +76,7 @@ La API queda disponible en `http://localhost:3000`.
 | `POST` | `/users` | Crea un usuario | `201 Created` / `409 Conflict` |
 | `GET` | `/users/:id` | Obtiene un usuario por id | `200 OK` / `404 Not Found` |
 | `GET` | `/users` | Lista todos los usuarios | `200 OK` |
+| `POST` | `/auth/login` | Valida credenciales (email + contraseña) | `200 OK` / `401 Unauthorized` |
 
 ### Documentación en Postman
 
@@ -170,6 +172,36 @@ curl http://localhost:3000/users
 ]
 ```
 
+### `POST /auth/login`
+
+Valida las credenciales de un usuario: busca el usuario por email y compara la contraseña contra el hash bcrypt almacenado.
+
+```bash
+curl -X POST http://localhost:3000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"jdoe@example.com","password":"MiClaveSegura1!"}'
+```
+
+```json
+{
+  "id": "Kx3mP9qLzR2tYw8vBn4c",
+  "username": "jdoe",
+  "email": "jdoe@example.com"
+}
+```
+
+Si las credenciales no son válidas responde `401 Unauthorized` con un mensaje genérico — deliberadamente idéntico tanto si el email no está registrado como si la contraseña no coincide, para no permitir enumerar qué emails existen:
+
+```json
+{
+  "statusCode": 401,
+  "message": "Invalid credentials",
+  "error": "Unauthorized"
+}
+```
+
+Los usuarios cuya contraseña fue autogenerada inician sesión con el `generatedPassword` que recibieron al crearse. El login lanza `InvalidCredentialsError` (error de dominio, traducido a 401 por `DomainExceptionFilter`), y `LoginUseCase` reutiliza los puertos existentes `UserRepository.findByEmail` y `PasswordHasher.compare` — sin cambios en domain ni en infraestructura.
+
 ## Flujo del evento de generación de contraseña
 
 Cuando se crea un usuario sin contraseña, la asignación ocurre de forma desacoplada mediante un evento interno:
@@ -211,7 +243,7 @@ Diagramas visuales interactivos del flujo por endpoint, mostrando el paso por ca
 src/
 ├── domain/            # Entidades, errores y puertos (interfaces). No depende de nada más.
 │   ├── entities/       User
-│   ├── errors/          UserNotFoundError, EmailAlreadyInUseError
+│   ├── errors/          UserNotFoundError, EmailAlreadyInUseError, InvalidCredentialsError
 │   ├── repositories/   UserRepository (token USER_REPOSITORY)
 │   └── services/        EventBus (EVENT_BUS), PasswordGenerator (PASSWORD_GENERATOR), PasswordHasher (PASSWORD_HASHER)
 ├── application/        # Casos de uso y DTOs internos. Depende solo de domain (vía los puertos, nunca de infraestructura).
@@ -225,9 +257,9 @@ src/
 │   ├── listeners/        UserCreatedListener (@OnEvent -> AssignPasswordUseCase)
 │   └── firebase/         FirebaseModule (inicializa firebase-admin y expone el token FIRESTORE)
 ├── presentation/        # Capa HTTP. Depende de application (nunca de infraestructura).
-│   ├── controllers/      UsersController
-│   ├── dtos/              CreateUserDto (validación con class-validator)
-│   └── filters/           DomainExceptionFilter (traduce UserNotFoundError -> 404, EmailAlreadyInUseError -> 409)
+│   ├── controllers/      UsersController, AuthController
+│   ├── dtos/              CreateUserDto, LoginDto (validación con class-validator)
+│   └── filters/           DomainExceptionFilter (traduce errores de dominio -> 404 / 409 / 401)
 └── users.module.ts     # Conecta los puertos de domain con sus implementaciones de infraestructure vía tokens Symbol
 ```
 
@@ -248,7 +280,7 @@ npm test        # pruebas unitarias
 npm run test:cov  # pruebas unitarias con reporte de cobertura
 ```
 
-Suite actual: 10 archivos de spec, 28 pruebas unitarias.
+Suite actual: 12 archivos de spec, 34 pruebas unitarias.
 
 | Spec | Cubre |
 | --- | --- |
@@ -261,7 +293,9 @@ Suite actual: 10 archivos de spec, 28 pruebas unitarias.
 | `firestore-user.repository.spec.ts` | Mapeo de documentos de Firestore a la entidad `User` y búsqueda por email, con Firestore stubbeado |
 | `user-created.listener.spec.ts` | Delegación del evento `user.created` hacia `AssignPasswordUseCase` |
 | `users.controller.spec.ts` | Enrutamiento de los tres endpoints hacia sus casos de uso |
-| `domain-exception.filter.spec.ts` | Traducción de `UserNotFoundError` a 404 y `EmailAlreadyInUseError` a 409 |
+| `login.use-case.spec.ts` | Login exitoso, email inexistente, contraseña incorrecta (mismo error y mensaje en ambos fallos) y usuario sin contraseña asignada |
+| `auth.controller.spec.ts` | Enrutamiento del login hacia su caso de uso sin exponer el hash |
+| `domain-exception.filter.spec.ts` | Traducción de `UserNotFoundError` a 404, `EmailAlreadyInUseError` a 409 e `InvalidCredentialsError` a 401 |
 
 ## Despliegue en GCP (propuesta)
 

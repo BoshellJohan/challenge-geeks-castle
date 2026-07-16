@@ -21,7 +21,7 @@ describe('AssignPasswordUseCase', () => {
 
   it('generates, hashes and stores a password when the user has none', async () => {
     repository.findById.mockResolvedValue(
-      new User('user-1', 'ana', 'ana@test.com', null),
+      new User('user-1', 'ivan', 'ivan@test.com', null),
     );
     generator.generate.mockReturnValue('Plain-Pass-123!');
     hasher.hash.mockResolvedValue('hashed-value');
@@ -48,7 +48,7 @@ describe('AssignPasswordUseCase', () => {
 
   it('is idempotent: does not regenerate when the stored user already has a password', async () => {
     repository.findById.mockResolvedValue(
-      new User('user-1', 'ana', 'ana@test.com', 'existing-hash'),
+      new User('user-1', 'ivan', 'ivan@test.com', 'existing-hash'),
     );
 
     const result = await useCase.execute(new UserCreatedEvent('user-1', false));

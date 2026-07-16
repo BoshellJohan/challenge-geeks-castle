@@ -53,19 +53,19 @@ describe('CreateUserUseCase', () => {
 
   it('persists without password and returns the generated one from the event', async () => {
     repository.create.mockResolvedValue(
-      new User('user-2', 'ana', 'ana@test.com', null),
+      new User('user-2', 'ivan', 'ivan@test.com', null),
     );
     eventBus.emitAsync.mockResolvedValue(['Generated-Pass-1!']);
 
     const result = await useCase.execute({
-      username: 'ana',
-      email: 'ana@test.com',
+      username: 'ivan',
+      email: 'ivan@test.com',
     });
 
     expect(hasher.hash).not.toHaveBeenCalled();
     expect(repository.create).toHaveBeenCalledWith({
-      username: 'ana',
-      email: 'ana@test.com',
+      username: 'ivan',
+      email: 'ivan@test.com',
       password: null,
     });
     expect(eventBus.emitAsync).toHaveBeenCalledWith(
@@ -74,8 +74,8 @@ describe('CreateUserUseCase', () => {
     );
     expect(result).toEqual({
       id: 'user-2',
-      username: 'ana',
-      email: 'ana@test.com',
+      username: 'ivan',
+      email: 'ivan@test.com',
       generatedPassword: 'Generated-Pass-1!',
     });
   });

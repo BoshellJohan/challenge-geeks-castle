@@ -17,6 +17,7 @@ El caso de uso central es la creación de usuarios: si el cliente no envía una 
    - [`GET /users/:id`](#get-usersid)
    - [`GET /users`](#get-users)
 5. [Flujo del evento de generación de contraseña](#flujo-del-evento-de-generación-de-contraseña)
+   - [Diagramas de secuencia](#diagramas-de-secuencia)
 6. [Arquitectura](#arquitectura)
 7. [Decisiones de diseño](#decisiones-de-diseño)
 8. [Pruebas](#pruebas)
@@ -195,6 +196,14 @@ El diseño evita duplicados, ejecuciones repetidas y ciclos:
 - **Sin ciclos**: el evento se emite explícitamente en `CreateUserUseCase` (al crear), nunca como reacción a escrituras en la base de datos. La actualización del password (`updatePassword`) es una escritura normal que no emite ningún evento, por lo que no puede re-disparar el flujo.
 - **Sin ejecuciones repetidas (idempotencia)**: además del flag `hasPassword` del evento, `AssignPasswordUseCase` verifica el estado real del usuario en Firestore antes de actuar — si el usuario ya tiene contraseña (o ya no existe), no genera ni actualiza nada. Una entrega duplicada del evento es un no-op.
 - **Un solo listener por evento**: `user.created` tiene un único manejador registrado (`UserCreatedListener`), y `CreateUserUseCase` toma el resultado del listener sin asumir cuántos hay.
+
+### Diagramas de secuencia
+
+Diagramas visuales interactivos del flujo por endpoint, mostrando el paso por cada capa (`presentation` → `application` → `domain` → `infrastructure`):
+
+- [`POST /users` — Crear usuario](https://mermaidviewer.com/diagrams/ayCvkbcd8b8cmukOJtzzZ) (incluye el flujo interno del evento y la asignación de contraseña)
+- [`GET /users/:id` — Obtener usuario por id](https://mermaidviewer.com/diagrams/i9bGurD3M79DtsV4eyMMR)
+- [`GET /users` — Listar todos los usuarios](https://mermaidviewer.com/diagrams/N16FTky7isqh4C5ue267B)
 
 ## Arquitectura
 
